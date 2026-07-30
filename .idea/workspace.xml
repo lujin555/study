@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="9a468a7c-f6be-4fcc-81c0-f9ea39b884ba" name="更改" comment="聊天机器人1.0">
-      <change afterPath="$PROJECT_DIR$/.env" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-    </list>
+    <list default="true" id="9a468a7c-f6be-4fcc-81c0-f9ea39b884ba" name="更改" comment="聊天机器人2.0" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -121,7 +116,23 @@
       <option name="project" value="LOCAL" />
       <updated>1785337322073</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="聊天机器人2.0">
+      <option name="closed" value="true" />
+      <created>1785403041155</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1785403041155</updated>
+    </task>
+    <task id="LOCAL-00003" summary="聊天机器人2.0">
+      <option name="closed" value="true" />
+      <created>1785403147138</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1785403147138</updated>
+    </task>
+    <option name="localTasksCounter" value="4" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -129,7 +140,19 @@
       <map>
         <entry key="MAIN">
           <value>
-            <State />
+            <State>
+              <option name="FILTERS">
+                <map>
+                  <entry key="branch">
+                    <value>
+                      <list>
+                        <option value="main" />
+                      </list>
+                    </value>
+                  </entry>
+                </map>
+              </option>
+            </State>
           </value>
         </entry>
       </map>
@@ -137,6 +160,7 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="聊天机器人1.0" />
-    <option name="LAST_COMMIT_MESSAGE" value="聊天机器人1.0" />
+    <MESSAGE value="聊天机器人2.0" />
+    <option name="LAST_COMMIT_MESSAGE" value="聊天机器人2.0" />
   </component>
 </project>
