@@ -2,7 +2,42 @@
   ChatBot 项目变更日志 (CHANGELOG)
 =-
 
-【变更日期】2026-07-30
+【变更日期】2026-08-01
+【变更说明】新增三大交互功能：流式中止、消息编辑与重新生成、AI 人设自定义
+
+【新增功能】
+  1. 流式生成中止：
+     - 发送消息后发送按钮变为红色停止按钮，点击可中断 AI 回复
+     - 前端通过 AbortController 切断 SSE 连接，后端流自动终止
+     - 已生成的部分内容保留在会话中
+
+  2. 消息编辑与重新生成：
+     - 每条用户消息 hover 时显示「编辑」按钮，点击后消息回填输入框，删除该消息及后续内容
+     - 每条 AI 回复 hover 时显示「重新生成」按钮，点击后删除该条回复并用相同上下文重新请求
+     - 后端新增 DELETE /api/sessions/{id}/messages?from_index=N 截断接口
+     - ChatRequest 新增 regenerate 字段，重新生成时不重复追加用户消息
+
+  3. AI 人设自定义（系统提示词）：
+     - 顶部新增齿轮设置按钮，点击弹出人设编辑弹窗
+     - 支持为每个会话单独设置系统提示词（如"你是一个毒舌的代码审查员"）
+     - 后端 SessionRequest 新增 system_prompt 字段，会话数据持久化该字段
+     - 新增 PUT / GET /api/sessions/{id}/system_prompt 接口
+     - 聊天时自动将 system_prompt 注入消息列表作为第一条 system 消息
+
+【修改文件】
+  ~ main.py                    新增截断消息、人设读写接口；ChatRequest 加 regenerate；聊天注入 system_prompt
+  ~ static/index.html          修复停止按钮嵌套问题；新增设置按钮和弹窗面板
+  ~ static/js/app.js           新增 stopGeneration / editMessage / regenerateMessage / 设置面板函数；
+                                修改 appendMessage 添加操作按钮；setSendButtonState 切换发送/停止按钮
+  ~ static/css/style.css       新增 .btn-stop .btn-settings .message-actions .msg-action-btn .modal 等样式
+
+【修复问题】
+  - 修复 appendMessage 缺少 msgEl.appendChild(bubble) 导致页面卡死在「正在回复中」的 bug
+  - 修复停止按钮错误嵌套在发送按钮内部的 HTML 结构问题
+  - 修复 stopGeneration 函数被错误定义在 sendMessage 内部导致全局不可访问的问题
+
+
+【变更日期】2026-08-01
 【变更说明】从简单 API 升级为带前端界面的完整聊天应用
 
 【新增文件】
@@ -38,6 +73,6 @@
 
 
 
-【变更日期】2026 7  30
+【变更日期】2026 8  1
 【变更说明】优化了前端界面
 

@@ -2,6 +2,8 @@ const $ = (id) => document.getElementById(id);
 
 let currentSessionId = null;
 let isLoading = false;
+let abortController = null;   // ← 插在第 4 行后面
+
 let sidebarEl = null;
 let sidebarOverlay = null;
 
@@ -71,6 +73,12 @@ function bindEvents() {
       handleSend(e);
     }
   });
+
+  // 设置面板事件
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('modalOverlay').addEventListener('click', closeSettings);
+  $('cancelSettingsBtn').addEventListener('click', closeSettings);
+  $('saveSettingsBtn').addEventListener('click', saveSettings);
 }
 
 function toggleTheme() {
@@ -243,11 +251,15 @@ async function sendMessage(message) {
   bubbleContent.classList.add('typing-cursor');
 
   try {
+    abortController = new AbortController();
+
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: currentSessionId, message })
+      body: JSON.stringify({ session_id: currentSessionId, message }),
+      signal: abortController.signal
     });
+
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -310,6 +322,124 @@ async function sendMessage(message) {
   setSendButtonState(false);
 }
 
+function stopGeneration() {
+  if (abortController) {
+    abortController.abort();
+    abortController = null;
+    isLoading = false;
+    setSendButtonState(false);
+  }
+}
+
+async function editMessage(msgIndex) {
+  if (isLoading || !currentSessionId) return;
+  const messagesEl = $('messages');
+  const allMsgEls = Array.from(messagesEl.querySelectorAll('.message'));
+  const targetMsg = allMsgEls[msgIndex];
+  if (!targetMsg) return;
+
+  const content = targetMsg.querySelector('.bubble-content').textContent;
+  $('messageInput').value = content;
+  $('messageInput').focus();
+  autoResizeTextarea();
+
+  await fetch(`/api/sessions/${currentSessionId}/messages?from_index=${msgIndex}`, { method: 'DELETE' });
+
+  for (let i = allMsgEls.length - 1; i >= msgIndex; i--) {
+    allMsgEls[i].remove();
+  }
+
+  if (messagesEl.querySelectorAll('.message').length === 0) {
+    const w = $('welcome');
+    if (w) w.style.display = 'flex';
+  }
+}
+
+async function regenerateMessage() {
+  if (isLoading || !currentSessionId) return;
+  const messagesEl = $('messages');
+  const allMsgEls = Array.from(messagesEl.querySelectorAll('.message'));
+  const lastIdx = allMsgEls.length - 1;
+  if (lastIdx < 0) return;
+
+  allMsgEls[lastIdx].remove();
+  await fetch(`/api/sessions/${currentSessionId}/messages?from_index=${lastIdx}`, { method: 'DELETE' });
+
+  const userMsgs = messagesEl.querySelectorAll('.message.user');
+  const lastUser = userMsgs[userMsgs.length - 1];
+  if (!lastUser) return;
+  const content = lastUser.querySelector('.bubble-content').textContent;
+
+  isLoading = true;
+  setSendButtonState(true);
+
+  const assistantEl = appendMessage('assistant', '', true);
+  const bubbleContent = assistantEl.querySelector('.bubble-content');
+  bubbleContent.classList.add('typing-cursor');
+
+  try {
+    abortController = new AbortController();
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: currentSessionId, message: content, regenerate: true }),
+      signal: abortController.signal
+    });
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullContent = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.content) {
+              fullContent += data.content;
+              bubbleContent.textContent = fullContent;
+              scrollToBottom();
+            }
+            if (data.done) {
+              currentSessionId = data.session_id || currentSessionId;
+              if (fullContent.trim()) bubbleContent.innerHTML = marked.parse(fullContent);
+              loadSessions();
+            }
+            if (data.title_update) {
+              const sid = data.session_id;
+              const item = document.querySelector(`.session-item[data-session-id="${sid}"]`);
+              if (item) item.querySelector('.session-title').textContent = data.title_update;
+              if (sid === currentSessionId) $('chatTitle').textContent = data.title_update;
+            }
+            if (data.code === 500) {
+              bubbleContent.textContent = '⚠️ 出错了：' + (data.msg || '未知错误');
+              bubbleContent.classList.remove('typing-cursor');
+            }
+          } catch (e) {}
+        }
+      }
+    }
+    bubbleContent.classList.remove('typing-cursor');
+    if (!fullContent) {
+      bubbleContent.innerHTML = '<span style="color:var(--text-tertiary)">未收到回复</span>';
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      bubbleContent.textContent = '⚠️ 网络错误：' + err.message;
+    }
+    bubbleContent.classList.remove('typing-cursor');
+  }
+
+  isLoading = false;
+  setSendButtonState(false);
+}
+
 function clearMessages() {
   const messagesEl = $('messages');
   const welcomeEl = $('welcome');
@@ -335,6 +465,33 @@ function appendMessage(role, content, showAvatar) {
   bubble.appendChild(bubbleContent);
   msgEl.appendChild(bubble);
 
+  // 用户消息：添加编辑按钮
+  if (role === 'user') {
+    const msgCount = messagesEl.querySelectorAll('.message').length;
+    const actionsDiv = document.createElement('div');
+    actionsDiv.className = 'message-actions';
+    const editBtn = document.createElement('button');
+    editBtn.className = 'msg-action-btn';
+    editBtn.textContent = '编辑';
+    editBtn.title = '编辑后重新发送';
+    editBtn.onclick = () => editMessage(msgCount);
+    actionsDiv.appendChild(editBtn);
+    msgEl.appendChild(actionsDiv);
+  }
+
+  // AI 消息：如果是新生成的，添加重新生成按钮
+  if (role === 'assistant' && showAvatar) {
+    const actionsDiv = document.createElement('div');
+    actionsDiv.className = 'message-actions';
+    const regenBtn = document.createElement('button');
+    regenBtn.className = 'msg-action-btn';
+    regenBtn.textContent = '重新生成';
+    regenBtn.title = '重新生成回复';
+    regenBtn.onclick = () => regenerateMessage();
+    actionsDiv.appendChild(regenBtn);
+    msgEl.appendChild(actionsDiv);
+  }
+
   messagesEl.appendChild(msgEl);
   scrollToBottom();
   return msgEl;
@@ -352,10 +509,54 @@ function autoResizeTextarea() {
 }
 
 function setSendButtonState(disabled) {
-  $('sendBtn').disabled = disabled;
+  const sendBtn = $('sendBtn');
+  const stopBtn = $('stopBtn');
+  sendBtn.disabled = disabled;
+  if (stopBtn) {
+    stopBtn.style.display = disabled ? '' : 'none';
+    sendBtn.style.display = disabled ? 'none' : '';
+  }
   const input = $('messageInput');
   input.disabled = disabled;
   input.placeholder = disabled ? '正在回复中...' : '输入消息，Enter 发送，Shift+Enter 换行...';
 }
 
 $('messageInput').addEventListener('input', autoResizeTextarea);
+
+// ============ 设置面板（AI 人设） ============
+async function openSettings() {
+  $('settingsModal').style.display = 'flex';
+  $('systemPromptInput').value = '';
+  if (currentSessionId) {
+    try {
+      const res = await fetch(`/api/sessions/${currentSessionId}/system_prompt`);
+      const json = await res.json();
+      if (json.code === 200 && json.data.system_prompt) {
+        $('systemPromptInput').value = json.data.system_prompt;
+      }
+    } catch (e) {}
+  }
+  $('systemPromptInput').focus();
+}
+
+function closeSettings() {
+  $('settingsModal').style.display = 'none';
+}
+
+async function saveSettings() {
+  if (!currentSessionId) {
+    alert('请先开始一个对话');
+    return;
+  }
+  const systemPrompt = $('systemPromptInput').value.trim();
+  try {
+    await fetch(`/api/sessions/${currentSessionId}/system_prompt`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system_prompt: systemPrompt })
+    });
+    closeSettings();
+  } catch (e) {
+    alert('保存失败：' + e.message);
+  }
+}

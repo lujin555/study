@@ -35,6 +35,9 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
       <h1 id="chatTitle">新对话</h1>
+      <button id="settingsBtn" class="btn-settings" title="AI 人设设置">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
     </header>
 
     <div class="messages" id="messages">
@@ -53,10 +56,28 @@
         <button type="submit" id="sendBtn" class="btn-send" title="发送">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         </button>
+        <button type="button" id="stopBtn" class="btn-stop" style="display:none" onclick="stopGeneration()" title="停止生成">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+        </button>
       </form>
       <p class="input-hint">AI 可能会犯错，请核实重要信息</p>
     </div>
   </main>
+</div>
+
+<div id="settingsModal" class="modal" style="display:none">
+  <div class="modal-overlay" id="modalOverlay"></div>
+  <div class="modal-content">
+    <h3>AI 人设设置</h3>
+    <p class="modal-desc">设置系统提示词，让 AI 扮演你想要的任何角色。对当前会话生效。</p>
+    <textarea id="systemPromptInput" placeholder="例如：你是一个毒舌的代码审查员，说话犀利但有用。&#10;例如：请用简洁专业的方式回答，不要废话。&#10;留空则恢复默认 AI 助手行为。" rows="5"></textarea>
+    <div class="modal-buttons">
+      <button id="saveSettingsBtn" class="btn-primary">保存</button>
+      <button id="cancelSettingsBtn" class="btn-secondary">取消</button>
+    </div>
+  </div>
 </div>
 
 <script src="/static/js/app.js"></script>

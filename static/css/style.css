@@ -183,6 +183,18 @@ body{
 }
 .btn-toggle-sidebar:hover{background:var(--bg-tertiary);color:var(--text)}
 
+.btn-settings{
+  background:none;
+  border:none;
+  color:var(--text-secondary);
+  cursor:pointer;
+  padding:6px;
+  border-radius:6px;
+  transition:all .2s;
+  display:flex;align-items:center;
+}
+.btn-settings:hover{background:var(--bg-tertiary);color:var(--text);transform:rotate(30deg)}
+
 .messages{
   flex:1;
   overflow-y:auto;
@@ -251,6 +263,31 @@ body{
 }
 .message.user .bubble-content{background:var(--user-bubble);color:var(--user-text)}
 .message.assistant .bubble-content{background:var(--assistant-bubble);color:var(--assistant-text)}
+
+/* Message action buttons (edit/regenerate) */
+.message-actions{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  opacity:0;
+  transition:opacity .2s;
+  flex-shrink:0;
+}
+.message:hover .message-actions{opacity:1}
+.message.user .message-actions{order:-1}
+
+.msg-action-btn{
+  background:var(--bg-tertiary);
+  border:1px solid var(--border);
+  border-radius:6px;
+  color:var(--text-secondary);
+  font-size:12px;
+  cursor:pointer;
+  padding:4px 10px;
+  transition:all .2s;
+  white-space:nowrap;
+}
+.msg-action-btn:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
 
 /* Typing cursor */
 .typing-cursor::after{
@@ -371,6 +408,19 @@ body{
 .btn-send:active{transform:scale(.95)}
 .btn-send:disabled{opacity:.5;cursor:not-allowed;transform:none}
 
+.btn-stop{
+  width:36px;height:36px;
+  border:none;
+  border-radius:10px;
+  background:#ef4444;
+  color:#fff;
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .2s;
+  flex-shrink:0;
+}
+.btn-stop:hover{background:#dc2626}
+
 .input-hint{
   text-align:center;
   font-size:12px;
@@ -403,3 +453,83 @@ body{
   z-index:99;
 }
 .sidebar-overlay.show{display:block}
+
+/* ============ Settings Modal ============ */
+.modal{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:fixed;
+  inset:0;
+  z-index:200;
+}
+.modal-overlay{
+  position:absolute;
+  inset:0;
+  background:rgba(0,0,0,.5);
+}
+.modal-content{
+  position:relative;
+  background:var(--surface);
+  border-radius:16px;
+  padding:28px;
+  width:90%;
+  max-width:480px;
+  box-shadow:var(--shadow-lg);
+  z-index:1;
+}
+.modal-content h3{
+  font-size:18px;
+  font-weight:600;
+  margin-bottom:8px;
+  color:var(--text);
+}
+.modal-desc{
+  font-size:13px;
+  color:var(--text-secondary);
+  margin-bottom:16px;
+  line-height:1.5;
+}
+.modal-content textarea{
+  width:100%;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:12px 14px;
+  font-size:14px;
+  font-family:inherit;
+  line-height:1.6;
+  resize:vertical;
+  background:var(--bg);
+  color:var(--text);
+  outline:none;
+  transition:border-color .2s;
+}
+.modal-content textarea:focus{border-color:var(--primary)}
+.modal-buttons{
+  display:flex;
+  gap:10px;
+  justify-content:flex-end;
+  margin-top:16px;
+}
+.btn-primary{
+  padding:8px 20px;
+  border:none;
+  border-radius:8px;
+  background:var(--primary);
+  color:#fff;
+  font-size:14px;
+  cursor:pointer;
+  transition:background .2s;
+}
+.btn-primary:hover{background:var(--primary-hover)}
+.btn-secondary{
+  padding:8px 20px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--text);
+  font-size:14px;
+  cursor:pointer;
+  transition:background .2s;
+}
+.btn-secondary:hover{background:var(--bg-tertiary)}

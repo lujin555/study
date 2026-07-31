@@ -44,10 +44,12 @@ DEFAULT_TITLE_PATTERN = re.compile(r"^新对话 \d{2}:\d{2}$")
 class ChatRequest(BaseModel):
     session_id: Optional[str] = None
     message: str
+    regenerate: bool = False
 
 
 class SessionRequest(BaseModel):
     title: Optional[str] = None
+    system_prompt: str = ""
 
 
 @app.get("/")
@@ -72,13 +74,15 @@ async def list_sessions():
 async def create_session(req: Optional[SessionRequest] = None):
     sid = str(uuid.uuid4())
     title = req.title if req and req.title else f"新对话 {time.strftime('%H:%M')}"
+    system_prompt = req.system_prompt if req else ""
     sessions[sid] = {
         "title": title,
+        "system_prompt": system_prompt,
         "messages": [],
         "created_at": time.time()
     }
     save_sessions()
-    return {"code": 200, "data": {"id": sid, "title": title}}
+    return {"code": 200, "data": {"id": sid, "title": title, "system_prompt": system_prompt}}
 
 
 @app.delete("/api/sessions/{session_id}")
@@ -88,6 +92,33 @@ async def delete_session(session_id: str):
         save_sessions()
         return {"code": 200}
     raise HTTPException(status_code=404, detail="会话不存在")
+
+
+@app.delete("/api/sessions/{session_id}/messages")
+async def truncate_messages(session_id: str, from_index: int = 0):
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    session = sessions[session_id]
+    if from_index >= 0:
+        session["messages"] = session["messages"][:from_index]
+        save_sessions()
+    return {"code": 200, "data": {"count": len(session["messages"])}}
+
+
+@app.put("/api/sessions/{session_id}/system_prompt")
+async def update_system_prompt(session_id: str, req: SessionRequest):
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    sessions[session_id]["system_prompt"] = req.system_prompt
+    save_sessions()
+    return {"code": 200, "data": {"system_prompt": req.system_prompt}}
+
+
+@app.get("/api/sessions/{session_id}/system_prompt")
+async def get_system_prompt(session_id: str):
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    return {"code": 200, "data": {"system_prompt": sessions[session_id].get("system_prompt", "")}}
 
 
 @app.get("/api/sessions/{session_id}/messages")
@@ -109,13 +140,19 @@ async def chat(req: ChatRequest):
         }
 
     session = sessions[session_id]
-    session["messages"].append({"role": "user", "content": req.message})
-    save_sessions()
+    if not req.regenerate:
+        session["messages"].append({"role": "user", "content": req.message})
+        save_sessions()
 
     try:
+        llm_messages = []
+        if session.get("system_prompt"):
+            llm_messages.append({"role": "system", "content": session["system_prompt"]})
+        llm_messages.extend(session["messages"])
+
         response = client.chat.completions.create(
             model=LLM_MODEL,
-            messages=session["messages"],
+            messages=llm_messages,
             stream=True
         )
 
