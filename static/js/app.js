@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 
 let currentSessionId = null;
 let isLoading = false;
-let abortController = null;   // ← 插在第 4 行后面
+let abortController = null;
 
 let sidebarEl = null;
 let sidebarOverlay = null;
@@ -142,14 +142,12 @@ function renderSessions(sessions) {
 
 async function selectSession(sessionId) {
   currentSessionId = sessionId;
-  const sessionItem = document.querySelector(`.session-item[onclick]`);
   const json = await fetchJson(`/api/sessions/${sessionId}/messages`);
   if (!json) return;
 
   document.querySelectorAll('.session-item').forEach((el) => el.classList.remove('active'));
-  const items = document.querySelectorAll('.session-item');
-  const idx = Array.from(document.querySelectorAll('.session-title')).findIndex((el) => el.textContent === getSessionTitle(sessionId));
-  if (idx >= 0) items[idx].classList.add('active');
+  const activeItem = document.querySelector(`.session-item[data-session-id="${sessionId}"]`);
+  if (activeItem) activeItem.classList.add('active');
 
   clearMessages();
 

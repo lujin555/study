@@ -186,7 +186,7 @@ async def chat(req: ChatRequest):
                         )
                         new_title = title_response.choices[0].message.content.strip()
                         # 清理可能的引号和多余空白
-                        new_title = new_title.replace("《", "").replace("》", "").replace('"', "").replace("'", "").strip()
+                        new_title = re.sub(r'[《》"\'\！\？，。、；：！？【】（）…—\s]', '', new_title).strip()
                         if len(new_title) > 10:
                             new_title = new_title[:10]
                         if new_title:

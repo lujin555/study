@@ -2,6 +2,21 @@
   ChatBot 项目变更日志 (CHANGELOG)
 =-
 
+【变更日期】2026-08-03
+【变更说明】代码整洁度修复
+
+【修复问题】
+  - app.js: 删除第 5 行开发注释残留
+  - app.js: 修复 selectSession 侧边栏高亮匹配逻辑（从不可靠的 localStorage 标题匹配改为 session-id 属性匹配）
+  - app.js: 删除 selectSession 中的死代码 `querySelector('.session-item[onclick]')`
+  - app.js: 删除无用的 getSessionTitle 函数
+  - main.py: 标题清理逻辑增强，从简单 replace 改为正则，覆盖更多中文标点符号
+
+【修改文件】
+  ~ static/js/app.js
+  ~ main.py
+
+
 【变更日期】2026-08-01
 【变更说明】新增三大交互功能：流式中止、消息编辑与重新生成、AI 人设自定义
 
@@ -75,4 +90,14 @@
 
 【变更日期】2026 8  1
 【变更说明】优化了前端界面
+
+
+
+【变更日期】2026-08-02
+【变更说明】GitHub 发布前整理
+
+【修改文件】
+  ~ requirements.txt            dashscope → openai（修正依赖）
+  ~ .gitignore                  新增 sessions.json（防止运行时数据入库）
+  + README.md                   项目说明文档（功能介绍、快速开始、API 表）
 
