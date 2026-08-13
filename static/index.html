@@ -4,11 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ChatBot</title>
+<link rel="icon" href="data:," />
 <link rel="stylesheet" href="/static/css/style.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css" id="hljs-light" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css" id="hljs-dark" disabled />
 <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 </head>
 <body>
 <div class="app">
@@ -73,6 +75,10 @@
     <h3>AI 人设设置</h3>
     <p class="modal-desc">设置系统提示词，让 AI 扮演你想要的任何角色。对当前会话生效。</p>
     <textarea id="systemPromptInput" placeholder="例如：你是一个毒舌的代码审查员，说话犀利但有用。&#10;例如：请用简洁专业的方式回答，不要废话。&#10;留空则恢复默认 AI 助手行为。" rows="5"></textarea>
+    <label class="modal-option">
+      <input type="checkbox" id="ragToggle" />
+      <span>启用本地知识库（读取 docs/ 目录，共 <span id="ragDocCount">0</span> 个文档）</span>
+    </label>
     <div class="modal-buttons">
       <button id="saveSettingsBtn" class="btn-primary">保存</button>
       <button id="cancelSettingsBtn" class="btn-secondary">取消</button>

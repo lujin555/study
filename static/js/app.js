@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 let currentSessionId = null;
 let isLoading = false;
 let abortController = null;
+let ragEnabled = localStorage.getItem('ragEnabled') === 'true';
 
 let sidebarEl = null;
 let sidebarOverlay = null;
@@ -27,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSidebar();
   loadSessions();
   bindEvents();
+  loadRagState();
   autoResizeTextarea();
 });
 
@@ -165,12 +167,6 @@ async function selectSession(sessionId) {
   closeSidebar();
 }
 
-function getSessionTitle(sessionId) {
-  const items = document.querySelectorAll('.session-title');
-  const sessions = JSON.parse(localStorage.getItem('sessionTitles') || '{}');
-  return sessions[sessionId] || '新对话';
-}
-
 async function createNewSession() {
   try {
     const res = await fetch('/api/sessions', { method: 'POST' });
@@ -244,9 +240,14 @@ async function sendMessage(message) {
   appendMessage('user', message, true);
   scrollToBottom();
 
+  await streamAssistantReply(message, false);
+}
+
+async function streamAssistantReply(message, regenerate) {
   const assistantEl = appendMessage('assistant', '', true);
   const bubbleContent = assistantEl.querySelector('.bubble-content');
   bubbleContent.classList.add('typing-cursor');
+  let fullContent = '';
 
   try {
     abortController = new AbortController();
@@ -254,15 +255,18 @@ async function sendMessage(message) {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: currentSessionId, message }),
+      body: JSON.stringify({
+        session_id: currentSessionId,
+        message,
+        regenerate,
+        use_rag: ragEnabled
+      }),
       signal: abortController.signal
     });
-
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
-    let fullContent = '';
 
     while (true) {
       const { done, value } = await reader.read();
@@ -273,51 +277,61 @@ async function sendMessage(message) {
       buffer = lines.pop();
 
       for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          try {
-            const data = JSON.parse(line.slice(6));
-            if (data.content) {
-              fullContent += data.content;
-              bubbleContent.textContent = fullContent;
-              scrollToBottom();
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const data = JSON.parse(line.slice(6));
+          if (data.content) {
+            fullContent += data.content;
+            bubbleContent.textContent = fullContent;
+            scrollToBottom();
+          }
+          if (data.done) {
+            currentSessionId = data.session_id || currentSessionId;
+            if (fullContent.trim()) {
+              bubbleContent.innerHTML = DOMPurify.sanitize(marked.parse(fullContent));
             }
-            if (data.done) {
-              currentSessionId = data.session_id || currentSessionId;
-              if (fullContent.trim()) {
-                bubbleContent.innerHTML = marked.parse(fullContent);
-              }
-              loadSessions();
-            }
-            if (data.title_update) {
-              const sid = data.session_id;
-              const item = document.querySelector(`.session-item[data-session-id="${sid}"]`);
-              if (item) {
-                item.querySelector('.session-title').textContent = data.title_update;
-              }
-              if (sid === currentSessionId) {
-                $('chatTitle').textContent = data.title_update;
-              }
-            }
-            if (data.code === 500) {
-              bubbleContent.textContent = '⚠️ 出错了：' + (data.msg || '未知错误');
-              bubbleContent.classList.remove('typing-cursor');
-            }
-          } catch (e) {}
+            loadSessions();
+          }
+          if (data.title_update) {
+            const sid = data.session_id;
+            const item = document.querySelector(`.session-item[data-session-id="${sid}"]`);
+            if (item) item.querySelector('.session-title').textContent = data.title_update;
+            if (sid === currentSessionId) $('chatTitle').textContent = data.title_update;
+          }
+          if (data.code === 500) {
+            bubbleContent.textContent = '⚠️ 出错了：' + (data.msg || '未知错误');
+          }
+        } catch (e) {
+          // 忽略异常帧
         }
       }
     }
 
-    bubbleContent.classList.remove('typing-cursor');
-    if (!fullContent) {
-      bubbleContent.innerHTML = '<span style="color:var(--text-tertiary)">未收到回复</span>';
+    if (fullContent.trim()) {
+      bubbleContent.innerHTML = DOMPurify.sanitize(marked.parse(fullContent));
+    } else if (!bubbleContent.textContent.includes('出错了')) {
+      bubbleContent.textContent = '未收到回复';
     }
   } catch (err) {
-    bubbleContent.textContent = '⚠️ 网络错误：' + err.message;
+    if (err.name === 'AbortError') {
+      if (fullContent.trim()) {
+        bubbleContent.innerHTML = DOMPurify.sanitize(marked.parse(fullContent));
+        const note = document.createElement('div');
+        note.className = 'stop-note';
+        note.textContent = '已停止生成，已生成的部分已保存';
+        bubbleContent.appendChild(note);
+      } else {
+        bubbleContent.textContent = '已停止生成';
+      }
+    } else {
+      bubbleContent.textContent = '⚠️ 网络错误：' + err.message;
+    }
+  } finally {
     bubbleContent.classList.remove('typing-cursor');
+    abortController = null;
+    isLoading = false;
+    setSendButtonState(false);
   }
-
-  isLoading = false;
-  setSendButtonState(false);
 }
 
 function stopGeneration() {
@@ -353,89 +367,32 @@ async function editMessage(msgIndex) {
   }
 }
 
-async function regenerateMessage() {
+async function regenerateMessage(idx) {
   if (isLoading || !currentSessionId) return;
   const messagesEl = $('messages');
   const allMsgEls = Array.from(messagesEl.querySelectorAll('.message'));
-  const lastIdx = allMsgEls.length - 1;
-  if (lastIdx < 0) return;
+  const target = allMsgEls[idx];
+  if (!target || !target.classList.contains('assistant')) return;
 
-  allMsgEls[lastIdx].remove();
-  await fetch(`/api/sessions/${currentSessionId}/messages?from_index=${lastIdx}`, { method: 'DELETE' });
-
-  const userMsgs = messagesEl.querySelectorAll('.message.user');
-  const lastUser = userMsgs[userMsgs.length - 1];
-  if (!lastUser) return;
-  const content = lastUser.querySelector('.bubble-content').textContent;
-
-  isLoading = true;
-  setSendButtonState(true);
-
-  const assistantEl = appendMessage('assistant', '', true);
-  const bubbleContent = assistantEl.querySelector('.bubble-content');
-  bubbleContent.classList.add('typing-cursor');
-
-  try {
-    abortController = new AbortController();
-    const response = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: currentSessionId, message: content, regenerate: true }),
-      signal: abortController.signal
-    });
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let fullContent = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop();
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          try {
-            const data = JSON.parse(line.slice(6));
-            if (data.content) {
-              fullContent += data.content;
-              bubbleContent.textContent = fullContent;
-              scrollToBottom();
-            }
-            if (data.done) {
-              currentSessionId = data.session_id || currentSessionId;
-              if (fullContent.trim()) bubbleContent.innerHTML = marked.parse(fullContent);
-              loadSessions();
-            }
-            if (data.title_update) {
-              const sid = data.session_id;
-              const item = document.querySelector(`.session-item[data-session-id="${sid}"]`);
-              if (item) item.querySelector('.session-title').textContent = data.title_update;
-              if (sid === currentSessionId) $('chatTitle').textContent = data.title_update;
-            }
-            if (data.code === 500) {
-              bubbleContent.textContent = '⚠️ 出错了：' + (data.msg || '未知错误');
-              bubbleContent.classList.remove('typing-cursor');
-            }
-          } catch (e) {}
-        }
-      }
+  // 找到这条 AI 回复前面的用户消息作为重新生成的输入
+  let userMsg = null;
+  for (let i = idx - 1; i >= 0; i--) {
+    if (allMsgEls[i].classList.contains('user')) {
+      userMsg = allMsgEls[i];
+      break;
     }
-    bubbleContent.classList.remove('typing-cursor');
-    if (!fullContent) {
-      bubbleContent.innerHTML = '<span style="color:var(--text-tertiary)">未收到回复</span>';
-    }
-  } catch (err) {
-    if (err.name !== 'AbortError') {
-      bubbleContent.textContent = '⚠️ 网络错误：' + err.message;
-    }
-    bubbleContent.classList.remove('typing-cursor');
   }
+  if (!userMsg) return;
+  const content = userMsg.querySelector('.bubble-content').textContent;
 
-  isLoading = false;
-  setSendButtonState(false);
+  // 截断该条回复及之后的内容
+  for (let i = allMsgEls.length - 1; i >= idx; i--) {
+    allMsgEls[i].remove();
+  }
+  const res = await fetch(`/api/sessions/${currentSessionId}/messages?from_index=${idx}`, { method: 'DELETE' });
+  if (!res.ok) return;
+
+  await streamAssistantReply(content, true);
 }
 
 function clearMessages() {
@@ -463,9 +420,11 @@ function appendMessage(role, content, showAvatar) {
   bubble.appendChild(bubbleContent);
   msgEl.appendChild(bubble);
 
+  // 当前消息在 DOM 中的索引（追加前计算）
+  const msgCount = messagesEl.querySelectorAll('.message').length;
+
   // 用户消息：添加编辑按钮
   if (role === 'user') {
-    const msgCount = messagesEl.querySelectorAll('.message').length;
     const actionsDiv = document.createElement('div');
     actionsDiv.className = 'message-actions';
     const editBtn = document.createElement('button');
@@ -477,7 +436,7 @@ function appendMessage(role, content, showAvatar) {
     msgEl.appendChild(actionsDiv);
   }
 
-  // AI 消息：如果是新生成的，添加重新生成按钮
+  // AI 消息：新生成的回复，添加重新生成按钮（绑定到本条消息的索引）
   if (role === 'assistant' && showAvatar) {
     const actionsDiv = document.createElement('div');
     actionsDiv.className = 'message-actions';
@@ -485,7 +444,7 @@ function appendMessage(role, content, showAvatar) {
     regenBtn.className = 'msg-action-btn';
     regenBtn.textContent = '重新生成';
     regenBtn.title = '重新生成回复';
-    regenBtn.onclick = () => regenerateMessage();
+    regenBtn.onclick = () => regenerateMessage(msgCount);
     actionsDiv.appendChild(regenBtn);
     msgEl.appendChild(actionsDiv);
   }
@@ -521,10 +480,15 @@ function setSendButtonState(disabled) {
 
 $('messageInput').addEventListener('input', autoResizeTextarea);
 
-// ============ 设置面板（AI 人设） ============
+// ============ 设置面板（AI 人设 + 知识库） ============
+function loadRagState() {
+  const toggle = $('ragToggle');
+  if (toggle) toggle.checked = ragEnabled;
+}
+
 async function openSettings() {
   $('settingsModal').style.display = 'flex';
-  $('systemPromptInput').value = '';
+  loadRagState();
   if (currentSessionId) {
     try {
       const res = await fetch(`/api/sessions/${currentSessionId}/system_prompt`);
@@ -534,6 +498,13 @@ async function openSettings() {
       }
     } catch (e) {}
   }
+  try {
+    const res = await fetch('/api/documents');
+    const json = await res.json();
+    if (json.code === 200) {
+      $('ragDocCount').textContent = json.data.count;
+    }
+  } catch (e) {}
   $('systemPromptInput').focus();
 }
 
@@ -547,6 +518,8 @@ async function saveSettings() {
     return;
   }
   const systemPrompt = $('systemPromptInput').value.trim();
+  ragEnabled = $('ragToggle').checked;
+  localStorage.setItem('ragEnabled', ragEnabled);
   try {
     await fetch(`/api/sessions/${currentSessionId}/system_prompt`, {
       method: 'PUT',
