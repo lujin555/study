@@ -1,7 +1,16 @@
 .env
+.env.*
+!.env.example
 .venv/
 .idea/
 __pycache__/
 *.pyc
 *.log
 sessions.json
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.pytest_cache/
+htmlcov/
+.coverage
