@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: chatbot
+    runtime: docker
+    repo: https://github.com/lujin555/chat-robot
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.deepseek.com/v1
+      - key: LLM_MODEL
+        value: deepseek-chat

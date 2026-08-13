@@ -2,6 +2,37 @@
   ChatBot 项目变更日志 (CHANGELOG)
 =-
 
+
+【变更日期】2026-08-13
+【变更说明】工程化重构：SQLite 持久化、本地知识库 RAG、安全修复与测试
+
+【安全与仓库】
+  - 从 git 历史中清除误提交的 .env（含 API Key）；新增 .env.example
+  - 提交 README.md，移除 .idea 的 git 跟踪
+  - 默认绑定 127.0.0.1（原 0.0.0.0），部署时通过环境变量覆盖
+
+【存储】
+  - 新增 storage.py：SQLite（WAL + 线程锁）替代 sessions.json 整文件读写
+  - 首次运行自动从旧 sessions.json 迁移历史会话（幂等）
+
+【新功能：本地知识库 RAG】
+  - 新增 rag.py：docs/ 目录 .txt/.md 分块 + jieba 分词 + BM25 检索
+  - /api/chat 新增 use_rag 参数，命中片段注入 system 上下文
+  - 新增 GET/POST /api/documents；前端设置面板增加知识库开关
+
+【Bug 修复】
+  - 修复"重新生成"按钮错位：现在按消息索引重新生成对应的 AI 回复
+  - 修复停止生成后部分内容不落盘：客户端中断时保存已生成内容并关闭底层流
+  - 修复 AbortError 显示为"网络错误"的问题，改为明确的"已停止"提示
+  - 移除无用的 getSessionTitle 死代码
+  - Markdown 渲染增加 DOMPurify 消毒，降低 XSS 风险
+
+【工程化】
+  - 新增 pytest 测试：存储 CRUD、截断、流式聊天（mock）、中断保存、RAG
+  - 新增 Dockerfile / .dockerignore / render.yaml（Render 免费部署蓝图）
+  - requirements.txt 锁定精确版本，拆出 requirements-dev.txt
+
+
 【变更日期】2026-08-03
 【变更说明】代码整洁度修复
 
@@ -100,4 +131,3 @@
   ~ requirements.txt            dashscope → openai（修正依赖）
   ~ .gitignore                  新增 sessions.json（防止运行时数据入库）
   + README.md                   项目说明文档（功能介绍、快速开始、API 表）
-

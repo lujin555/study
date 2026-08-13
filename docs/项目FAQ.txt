@@ -1,0 +1,21 @@
+ChatBot 项目常见问题
+
+1. 如何启动项目？
+答：安装依赖后运行 python main.py，浏览器打开 http://localhost:8082 即可。
+也可以使用 Docker：docker build -t chatbot . && docker run -p 8082:8082 chatbot。
+
+2. 如何配置 API Key？
+答：复制 .env.example 为 .env，填入 DeepSeek 的 API Key、Base URL 和模型名。
+项目兼容 OpenAI 协议，换成其他兼容服务的地址也可以。
+
+3. 会话数据存在哪里？
+答：默认存在项目根目录的 chatbot.db（SQLite），首次运行会自动从旧的
+sessions.json 迁移历史会话。
+
+4. 本地知识库如何使用？
+答：把 .txt 或 .md 文档放进 docs/ 目录，在设置面板勾选"启用本地知识库"，
+提问时会自动检索相关片段并注入上下文。
+
+5. 部署到线上需要注意什么？
+答：默认只监听 127.0.0.1，部署时通过环境变量覆盖。API Key 只放在环境变量里，
+不要写进代码或提交到 git。
